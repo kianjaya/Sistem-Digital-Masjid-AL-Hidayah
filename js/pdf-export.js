@@ -1,13 +1,24 @@
 /* ============================================================================
- * js/pdf-export.js — Generator PDF Vektor Murni (A4 Lanskap 2-Up Berornamen &
- * Laporan Kas A4 Portrait) + Ekspor Excel (.xls) Tanpa Pustaka CDN Eksternal
+ * js/pdf-export.js — Generator PDF Vektor Murni (Undangan A4 Lanskap 2-Up
+ * 2-Kotak Berornamen Sudut Klasik & Laporan Kas A4 Portrait) + Ekspor Excel
  * ============================================================================ */
 (function (global) {
   'use strict';
 
+  var HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  var BULAN_INDO = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  /* Ubah format ISO "2026-10-25" menjadi "Minggu, 25 Oktober 2026" bila terlanjur tersimpan sebagai ISO */
+  function rapikanHariTanggal(str) {
+    var s = String(str || '').trim();
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return s || '-';
+    var dt = new Date(+m[1], +m[2] - 1, +m[3]);
+    return HARI_INDO[dt.getDay()] + ', ' + (+m[3]) + ' ' + BULAN_INDO[+m[2] - 1] + ' ' + m[1];
+  }
+
   function pdfEscape(str) {
     var clean = String(str === undefined || str === null ? '' : str)
-      /* Normalisasi karakter Unicode umum ke WinAnsi agar font PDF standar tajam */
       .replace(/[\u2018\u2019]/g, "'")
       .replace(/[\u201C\u201D]/g, '"')
       .replace(/[\u2013\u2014]/g, '-')
@@ -18,7 +29,6 @@
       .replace(/\)/g, '\\)');
   }
 
-  /* Estimasi lebar teks (pt) untuk perataan tengah & pembungkusan baris */
   function lebarTeks(str, fontSize, isBold) {
     var s = String(str || '');
     var faktor = isBold ? 0.54 : 0.50;
@@ -54,17 +64,12 @@
     return hasil;
   }
 
-  /* Rakit Dokumen PDF 1.4 Vektor Multi-Halaman */
   function rakitDokumenPdf(pageWidth, pageHeight, contentStreams) {
-    /* Objek 1: Catalog, 2: Pages, 3..6: Font Standar (Times & Helvetica) */
     var objs = [];
-    function addObj(body) {
-      objs.push(body);
-      return objs.length;
-    }
+    function addObj(body) { objs.push(body); return objs.length; }
 
-    var catalogId = addObj(''); /* 1 */
-    var pagesId = addObj('');   /* 2 */
+    var catalogId = addObj('');
+    var pagesId = addObj('');
     var fTimesR = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>');
     var fTimesB = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>');
     var fTimesI = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>');
@@ -127,33 +132,72 @@
   }
 
   /* ==========================================================================
-   * 1. GENERATOR PDF UNDANGAN A4 LANDSCAPE (2 UNDANGAN PER LEMBAR, BERORNAMEN)
-   * Ukuran A4 Landscape: 841.89 pt x 595.28 pt
+   * 1. GENERATOR PDF UNDANGAN A4 LANDSCAPE 2-UP (2 KOTAK BERORNAMEN SUDUT)
+   * Mengikuti persis layout contoh pengguna:
+   * - Kotak Atas: Judul "Undangan" klasik di kiri + Kotak sudut membulat
+   *   "Kepada Yth. / Bapak / Saudara : [Nama] / Di Tempat" di kanan
+   * - Kotak Bawah: ASSALAMU'ALAIKUM WR. WB., pembuka, "Judul Acara",
+   *   Hari/Tanggal, Pukul, Tempat, penutup, Wassalamu'alaikum, Hormat Kami
    * ========================================================================== */
-  function gambarSatuUndanganPdf(x0, y0, w, h, data, penerima) {
-    var cmd = [];
-    /* Bingkai Luar Ganda Klasik Hitam Putih */
+  function gambarKotakBerornamenPdf(cmd, x, y, w, h) {
     cmd.push('0 0 0 RG 0 0 0 rg');
-    cmd.push('1.4 w ' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + ' re S');
-    var pad1 = 5;
-    cmd.push('0.5 w ' + (x0 + pad1).toFixed(1) + ' ' + (y0 + pad1).toFixed(1) + ' ' + (w - pad1 * 2).toFixed(1) + ' ' + (h - pad1 * 2).toFixed(1) + ' re S');
+    /* Bingkai ganda luar & dalam */
+    cmd.push('0.9 w ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + ' re S');
+    var p = 4.5;
+    cmd.push('0.55 w ' + (x + p).toFixed(1) + ' ' + (y + p).toFixed(1) + ' ' + (w - p * 2).toFixed(1) + ' ' + (h - p * 2).toFixed(1) + ' re S');
 
-    /* Ornamen Sudut Klasik (4 Pojok Siku & Berlian Simetris) */
-    var m = 13, L = 22;
+    /* 4 Ornamen Sudut Floral Vektor Klasik (Kurva Bezier + Daun + Medali Sudut) */
     var corners = [
-      [x0 + m, y0 + h - m, 1, -1],
-      [x0 + w - m, y0 + h - m, -1, -1],
-      [x0 + m, y0 + m, 1, 1],
-      [x0 + w - m, y0 + m, -1, 1]
+      [x + 6, y + h - 6, 1, -1],
+      [x + w - 6, y + h - 6, -1, -1],
+      [x + 6, y + 6, 1, 1],
+      [x + w - 6, y + 6, -1, 1]
     ];
-    cmd.push('1.6 w');
     corners.forEach(function (c) {
       var cx = c[0], cy = c[1], dx = c[2], dy = c[3];
-      cmd.push(cx.toFixed(1) + ' ' + (cy + dy * L).toFixed(1) + ' m ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' l ' + (cx + dx * L).toFixed(1) + ' ' + cy.toFixed(1) + ' l S');
-      /* Ornamen titik siku dalam */
-      var ix = cx + dx * 5, iy = cy + dy * 5;
-      cmd.push('0.8 w ' + ix.toFixed(1) + ' ' + (iy + dy * 11).toFixed(1) + ' m ' + ix.toFixed(1) + ' ' + iy.toFixed(1) + ' l ' + (ix + dx * 11).toFixed(1) + ' ' + iy.toFixed(1) + ' l S 1.6 w');
+      var pt = function (ux, uy) { return (cx + dx * ux).toFixed(1) + ' ' + (cy + dy * uy).toFixed(1); };
+
+      /* Medali bunga pojok */
+      cmd.push('0.9 w');
+      cmd.push(pt(4, 2) + ' m ' + pt(9, 2) + ' ' + pt(12, 5) + ' ' + pt(12, 9) + ' c ' + pt(12, 13) + ' ' + pt(8, 15) + ' ' + pt(5, 12) + ' c ' + pt(2, 9) + ' ' + pt(2, 4) + ' ' + pt(4, 2) + ' c S');
+      cmd.push(pt(6, 5) + ' m ' + pt(9, 5) + ' ' + pt(9, 9) + ' ' + pt(6, 9) + ' c ' + pt(4, 9) + ' ' + pt(4, 5) + ' ' + pt(6, 5) + ' c f');
+
+      /* Sulur horizontal */
+      cmd.push('0.85 w ' + pt(12, 5) + ' m ' + pt(20, 2) + ' ' + pt(29, 9) + ' ' + pt(36, 4) + ' c S');
+      cmd.push(pt(14, 9) + ' m ' + pt(21, 14) + ' ' + pt(27, 8) + ' ' + pt(31, 11) + ' c S');
+      cmd.push(pt(24, 5) + ' m ' + pt(27, 2) + ' ' + pt(31, 4) + ' ' + pt(28, 7) + ' c f');
+
+      /* Sulur vertikal */
+      cmd.push(pt(5, 12) + ' m ' + pt(2, 20) + ' ' + pt(9, 29) + ' ' + pt(4, 36) + ' c S');
+      cmd.push(pt(9, 14) + ' m ' + pt(14, 21) + ' ' + pt(8, 27) + ' ' + pt(11, 31) + ' c S');
+      cmd.push(pt(5, 24) + ' m ' + pt(2, 27) + ' ' + pt(4, 31) + ' ' + pt(7, 28) + ' c f');
+
+      /* Daun diagonal dalam */
+      cmd.push('0.75 w ' + pt(11, 11) + ' m ' + pt(17, 13) + ' ' + pt(20, 17) + ' ' + pt(22, 22) + ' c ' + pt(17, 20) + ' ' + pt(13, 17) + ' ' + pt(11, 11) + ' c S');
+      cmd.push(pt(16, 16) + ' m ' + pt(18.5, 16) + ' ' + pt(18.5, 18.5) + ' ' + pt(16, 18.5) + ' c f');
     });
+  }
+
+  function gambarKotakRoundedPdf(cmd, x, y, w, h, r) {
+    var k = r * 0.5523;
+    cmd.push('0.7 w ' + (x + r).toFixed(1) + ' ' + y.toFixed(1) + ' m');
+    cmd.push((x + w - r).toFixed(1) + ' ' + y.toFixed(1) + ' l');
+    cmd.push((x + w - r + k).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (x + w).toFixed(1) + ' ' + (y + r - k).toFixed(1) + ' ' + (x + w).toFixed(1) + ' ' + (y + r).toFixed(1) + ' c');
+    cmd.push((x + w).toFixed(1) + ' ' + (y + h - r).toFixed(1) + ' l');
+    cmd.push((x + w).toFixed(1) + ' ' + (y + h - r + k).toFixed(1) + ' ' + (x + w - r + k).toFixed(1) + ' ' + (y + h).toFixed(1) + ' ' + (x + w - r).toFixed(1) + ' ' + (y + h).toFixed(1) + ' c');
+    cmd.push((x + r).toFixed(1) + ' ' + (y + h).toFixed(1) + ' l');
+    cmd.push((x + r - k).toFixed(1) + ' ' + (y + h).toFixed(1) + ' ' + x.toFixed(1) + ' ' + (y + h - r + k).toFixed(1) + ' ' + x.toFixed(1) + ' ' + (y + h - r).toFixed(1) + ' c');
+    cmd.push(x.toFixed(1) + ' ' + (y + r).toFixed(1) + ' l');
+    cmd.push(x.toFixed(1) + ' ' + (y + r - k).toFixed(1) + ' ' + (x + r - k).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (x + r).toFixed(1) + ' ' + y.toFixed(1) + ' c S');
+  }
+
+  function gambarSatuUndanganPdf(x0, y0, w, h, data, penerima) {
+    var cmd = [];
+    var gapKotak = 11;
+    var topH = Math.round(h * 0.285);
+    var botH = h - topH - gapKotak;
+    var topY = y0 + botH + gapKotak;
+    var botY = y0;
 
     var teksTengah = function (txt, yPos, fontRef, size, bold) {
       var tw = lebarTeks(txt, size, bold);
@@ -164,108 +208,72 @@
       cmd.push('BT /' + fontRef + ' ' + size + ' Tf ' + xPos.toFixed(1) + ' ' + yPos.toFixed(1) + ' Td (' + pdfEscape(txt) + ') Tj ET');
     };
 
-    var topY = y0 + h - 42;
-    var namaMasjidAtas = String(data.namaMasjid || 'MASJID AL-HIDAYAH SIPRING').toUpperCase();
-    var barisKop1 = namaMasjidAtas.indexOf('TAKMIR') === 0 ? namaMasjidAtas : ('TAKMIR ' + namaMasjidAtas);
-    teksTengah(barisKop1, topY, 'F5', 11.5, true);
-    if (data.alamatMasjid) {
-      teksTengah(String(data.alamatMasjid), topY - 14, 'F1', 8.5, false);
-    }
+    /* === KOTAK 1 (ATAS): Judul "Undangan" + Kotak Kepada Yth === */
+    gambarKotakBerornamenPdf(cmd, x0, topY, w, topH);
 
-    /* Judul Klasik "Undangan" Bergaris Bawah */
-    var yUnd = topY - 38;
-    teksTengah('Undangan', yUnd, 'F2', 19, true);
-    var uw = lebarTeks('Undangan', 19, true);
-    cmd.push('1.1 w ' + (x0 + (w - uw) / 2 - 4).toFixed(1) + ' ' + (yUnd - 4).toFixed(1) + ' m ' + (x0 + (w + uw) / 2 + 4).toFixed(1) + ' ' + (yUnd - 4).toFixed(1) + ' l S');
+    /* Judul "Undangan" di kiri tengah */
+    var yJudulAtas = topY + topH * 0.45;
+    teksKiri('Undangan', x0 + 30, yJudulAtas, 'F2', 26);
 
-    /* Garis Pemisah Tipis */
-    var marginX = x0 + 26;
-    var innerW = w - 52;
-    cmd.push('0.5 w ' + marginX.toFixed(1) + ' ' + (yUnd - 14).toFixed(1) + ' m ' + (marginX + innerW).toFixed(1) + ' ' + (yUnd - 14).toFixed(1) + ' l S');
+    /* Kotak sudut membulat Kepada Yth di kanan */
+    var rBoxW = w * 0.43;
+    var rBoxH = topH * 0.56;
+    var rBoxX = x0 + w - rBoxW - 32;
+    var rBoxY = topY + (topH - rBoxH) / 2;
+    gambarKotakRoundedPdf(cmd, rBoxX, rBoxY, rBoxW, rBoxH, 7);
 
-    /* Kotak "Kepada Yth. Bapak/Saudara: [Nama Warga] / Di Tempat" */
-    var boxH = 62;
-    var boxY = yUnd - 24 - boxH;
-    cmd.push('0.96 0.97 0.96 rg ' + marginX.toFixed(1) + ' ' + boxY.toFixed(1) + ' ' + innerW.toFixed(1) + ' ' + boxH + ' re f');
-    cmd.push('0 0 0 rg 0.7 w ' + marginX.toFixed(1) + ' ' + boxY.toFixed(1) + ' ' + innerW.toFixed(1) + ' ' + boxH + ' re S');
+    teksKiri('Kepada Yth.', rBoxX + 10, rBoxY + rBoxH - 16, 'F1', 9.5);
+    teksKiri('Bapak / Saudara :', rBoxX + 10, rBoxY + rBoxH - 28, 'F1', 9.5);
 
-    teksKiri('Kepada Yth. Bapak/Saudara:', marginX + 10, boxY + boxH - 16, 'F1', 9.5);
     var namaWarga = String((penerima && penerima.nama) || penerima || '');
-    var ketTambahan = '';
-    if (penerima && typeof penerima === 'object') {
-      var parts = [];
-      if (penerima.jabatan) parts.push(penerima.jabatan);
-      if (penerima.rt) parts.push('RT ' + String(penerima.rt).replace(/[^\d]/g, ''));
-      if (parts.length) ketTambahan = ' (' + parts.join(' - ') + ')';
+    var garisY = rBoxY + 21;
+    if (namaWarga && namaWarga.indexOf('[') !== 0) {
+      teksKiri(namaWarga.slice(0, 26), rBoxX + 10, garisY + 4, 'F2', 10.5);
     }
-    teksKiri(namaWarga + ketTambahan, marginX + 10, boxY + boxH - 34, 'F2', 12);
-    teksKiri('Di Tempat', marginX + 10, boxY + 10, 'F1', 9.5);
+    cmd.push('0.5 w ' + (rBoxX + 10).toFixed(1) + ' ' + garisY.toFixed(1) + ' m ' + (rBoxX + rBoxW - 10).toFixed(1) + ' ' + garisY.toFixed(1) + ' l S');
+    teksKiri('Di Tempat', rBoxX + 10, rBoxY + 8, 'F1', 9.5);
 
-    /* Isi Surat Undangan */
-    var curY = boxY - 22;
-    teksKiri("ASSALAMU'ALAIKUM WR. WB.", marginX, curY, 'F3', 10);
-    curY -= 16;
+    /* === KOTAK 2 (BAWAH): Isi Undangan Terpusat Klasik === */
+    gambarKotakBerornamenPdf(cmd, x0, botY, w, botH);
 
-    var pembuka = bungkusBaris(
-      'Dengan memohon Rahmat dan Ridho Allah SWT, kami mengharap dengan hormat kehadiran Bapak/Saudara pada acara yang insyaAllah akan dilaksanakan pada:',
-      innerW,
-      9.8,
-      false
-    );
-    pembuka.forEach(function (ln) {
-      teksKiri(ln, marginX, curY, 'F1', 9.8);
-      curY -= 13.5;
+    var curY = botY + botH - 36;
+    teksTengah("ASSALAMU'ALAIKUM WR. WB.", curY, 'F2', 11.5, true);
+    curY -= 28;
+
+    teksTengah('Dengan memohon Rahmat dan Ridho Allah SWT,', curY, 'F1', 10.5, false);
+    curY -= 14;
+    teksTengah('kami mengharap kehadiran Bapak/Saudara dalam acara :', curY, 'F1', 10.5, false);
+    curY -= 21;
+
+    var judulBungkus = bungkusBaris('"' + String(data.judulAcara || 'Rapat Takmir Masjid').trim() + '"', w - 84, 13.5, true);
+    judulBungkus.slice(0, 3).forEach(function (ln) {
+      teksTengah(ln, curY, 'F2', 13.5, true);
+      curY -= 17;
     });
 
-    curY -= 5;
-    var labelX = marginX + 10;
-    var titikX = marginX + 82;
-    var isiX = marginX + 90;
-    var lebarIsi = innerW - 92;
+    curY -= 10;
+    teksTengah('Yang Insya Allah dilaksanakan pada :', curY, 'F1', 10.5, false);
+    curY -= 15;
+    teksTengah('Hari / Tanggal : ' + rapikanHariTanggal(data.hariTanggal), curY, 'F1', 10.5, false);
+    curY -= 15;
+    teksTengah('Pukul : ' + String(data.jam || '-'), curY, 'F1', 10.5, false);
+    curY -= 15;
+    teksTengah('Tempat : ' + String(data.tempat || '-'), curY, 'F1', 10.5, false);
 
-    var rincian = [
-      ['Hari / Tanggal', data.hariTanggal || '-'],
-      ['Pukul', data.jam || '-'],
-      ['Tempat', data.tempat || '-'],
-      ['Acara', data.judulAcara || '-']
-    ];
-    rincian.forEach(function (row, idxRow) {
-      var barisVal = bungkusBaris(row[1], lebarIsi, 10, idxRow === 3);
-      teksKiri(row[0], labelX, curY, 'F2', 9.8);
-      teksKiri(':', titikX, curY, 'F1', 9.8);
-      barisVal.forEach(function (bv, bi) {
-        teksKiri(bv, isiX, curY - bi * 13, idxRow === 3 ? 'F2' : 'F1', 10);
-      });
-      curY -= Math.max(1, barisVal.length) * 13 + 3;
-    });
+    curY -= 24;
+    teksTengah('Demikian atas perhatian serta kehadiran Bapak/Saudara', curY, 'F1', 10.5, false);
+    curY -= 14;
+    teksTengah('kami menghaturkan terima kasih', curY, 'F1', 10.5, false);
 
-    curY -= 5;
-    var penutup = bungkusBaris(
-      'Demikian undangan ini kami sampaikan. Atas perhatian dan kehadiran Bapak/Saudara tepat pada waktunya, kami ucapkan terima kasih. Jazakumullahu khairan katsiran.',
-      innerW,
-      9.5,
-      false
-    );
-    penutup.forEach(function (ln) {
-      teksKiri(ln, marginX, curY, 'F1', 9.5);
-      curY -= 13;
-    });
+    curY -= 22;
+    teksTengah("Wassalamu'alaikum Wr.Wb.", curY, 'F1', 10.5, false);
 
-    curY -= 3;
-    teksKiri("WASSALAMU'ALAIKUM WR. WB.", marginX, curY, 'F3', 9.5);
+    curY -= 22;
+    teksTengah('Hormat Kami,', curY, 'F1', 10.5, false);
 
-    /* Blok Tanda Tangan Kanan Bawah */
-    var sigY = y0 + 78;
-    cmd.push('0.4 w ' + marginX.toFixed(1) + ' ' + (sigY + 18).toFixed(1) + ' m ' + (marginX + innerW).toFixed(1) + ' ' + (sigY + 18).toFixed(1) + ' l S');
-    var sigCenterX = x0 + w - 95;
-    var tulisSigTengah = function (t, yS, fn, sz, bld) {
-      var tw = lebarTeks(t, sz, bld);
-      teksKiri(t, sigCenterX - tw / 2, yS, fn, sz);
-    };
-    tulisSigTengah('Hormat kami,', sigY + 2, 'F1', 9.5, false);
-    tulisSigTengah('Takmir ' + (data.namaMasjid || 'Masjid Al-Hidayah'), sigY - 11, 'F2', 9.5, true);
-    var ketua = data.namaTakmir ? String(data.namaTakmir) : 'Ketua Takmir';
-    tulisSigTengah(ketua, y0 + 26, 'F2', 10, true);
+    var nmMasjid = String(data.namaMasjid || 'Masjid Al - Hidayah');
+    var hormatBaris = nmMasjid.toLowerCase().indexOf('takmir') === 0 ? nmMasjid : ('Takmir ' + nmMasjid);
+    teksTengah(hormatBaris, botY + 18, 'F1', 10.5, false);
 
     return cmd.join('\n');
   }
@@ -273,26 +281,20 @@
   function buatPdfUndangan2Up(dataUndangan, daftarPenerima, langsungUnduh) {
     var PW = 841.89; /* A4 Landscape Width (297 mm) */
     var PH = 595.28; /* A4 Landscape Height (210 mm) */
-    var margin = 24;
+    var marginX = 28;
+    var marginY = 26;
     var gap = 28;
-    var cardW = (PW - margin * 2 - gap) / 2;
-    var cardH = PH - margin * 2;
+    var cardW = (PW - marginX * 2 - gap) / 2;
+    var cardH = PH - marginY * 2;
 
     var list = (daftarPenerima && daftarPenerima.length) ? daftarPenerima : [{ nama: '[Nama Warga]' }];
     var streams = [];
 
     for (var i = 0; i < list.length; i += 2) {
       var s = [];
-      /* Undangan Kolom Kiri */
-      s.push(gambarSatuUndanganPdf(margin, margin, cardW, cardH, dataUndangan, list[i]));
-
-      /* Garis Putus-Putus Potong Tengah */
-      var midX = PW / 2;
-      s.push('0.55 0.58 0.55 RG 0.6 w [4 4] 0 d ' + midX.toFixed(1) + ' 14 m ' + midX.toFixed(1) + ' ' + (PH - 14).toFixed(1) + ' l S [] 0 d');
-
-      /* Undangan Kolom Kanan (Kosong apabila jumlah penerima ganjil pada lembar terakhir) */
+      s.push(gambarSatuUndanganPdf(marginX, marginY, cardW, cardH, dataUndangan, list[i]));
       if (i + 1 < list.length) {
-        s.push(gambarSatuUndanganPdf(margin + cardW + gap, margin, cardW, cardH, dataUndangan, list[i + 1]));
+        s.push(gambarSatuUndanganPdf(marginX + cardW + gap, marginY, cardW, cardH, dataUndangan, list[i + 1]));
       }
       streams.push(s.join('\n'));
     }
@@ -312,60 +314,106 @@
     };
   }
 
-  /* Render HTML Pratinjau Lembar A4 Lanskap 2-Up di Layar (Persis Hasil PDF) */
+  /* Ornamen Floral Sudut SVG Klasik (Identik gaya ukiran sudut gambar contoh) */
+  var ORNAMEN_SVG =
+    '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<circle cx="11" cy="11" r="7" stroke="#111" stroke-width="1.8" fill="#FFF"/>' +
+      '<circle cx="11" cy="11" r="3" fill="#111"/>' +
+      '<path d="M18 8 C28 3, 38 14, 52 7 C45 14, 34 15, 22 14 Z" fill="#111"/>' +
+      '<path d="M8 18 C3 28, 14 38, 7 52 C14 45, 15 34, 14 22 Z" fill="#111"/>' +
+      '<path d="M18 16 C28 18, 35 25, 42 36 C32 31, 24 27, 16 18 Z" fill="#111"/>' +
+      '<path d="M22 12 C28 20, 36 16, 44 18" stroke="#111" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M12 22 C20 28, 16 36, 18 44" stroke="#111" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<circle cx="29" cy="29" r="2.2" fill="#111"/>' +
+      '<circle cx="48" cy="12" r="1.8" fill="#111"/>' +
+      '<circle cx="12" cy="48" r="1.8" fill="#111"/>' +
+    '</svg>';
+
+  function empatOrnamenHtml() {
+    return (
+      '<span class="inv-orn tl" aria-hidden="true">' + ORNAMEN_SVG + '</span>' +
+      '<span class="inv-orn tr" aria-hidden="true">' + ORNAMEN_SVG + '</span>' +
+      '<span class="inv-orn bl" aria-hidden="true">' + ORNAMEN_SVG + '</span>' +
+      '<span class="inv-orn br" aria-hidden="true">' + ORNAMEN_SVG + '</span>'
+    );
+  }
+
+  /* Render HTML Pratinjau Lembar A4 Lanskap 2-Up (Persis Gambar Contoh, Skala Penuh Tanpa Terpotong) */
   function renderHtmlLembarUndangan(dataUndangan, kiri, kanan) {
     var esc = global.UI.esc;
+    var hariRapi = rapikanHariTanggal(dataUndangan.hariTanggal);
+    var nmMasjid = String(dataUndangan.namaMasjid || 'Masjid Al – Hidayah');
+    var hormatBaris = nmMasjid.toLowerCase().indexOf('takmir') === 0 ? nmMasjid : ('Takmir ' + nmMasjid);
+
     function kartu(penerima) {
       if (!penerima) {
-        return '<div class="inv-half inv-empty"><span>Kolom kanan dikosongkan (jumlah penerima ganjil)</span></div>';
+        return '<div class="inv-col inv-empty"><span>Kolom kanan dikosongkan<br>(jumlah penerima ganjil)</span></div>';
       }
-      var nama = typeof penerima === 'string' ? penerima : (penerima.nama || '[Nama Warga]');
-      var sub = [];
-      if (penerima && penerima.jabatan) sub.push(penerima.jabatan);
-      if (penerima && penerima.rt) sub.push('RT ' + penerima.rt);
-      var namaMasjid = String(dataUndangan.namaMasjid || 'Masjid Al-Hidayah Sipring');
-      var kop = namaMasjid.toUpperCase().indexOf('TAKMIR') === 0
-        ? namaMasjid.toUpperCase()
-        : ('TAKMIR ' + namaMasjid.toUpperCase());
+      var nama = typeof penerima === 'string' ? penerima : (penerima.nama || '');
+      var tampilNama = (nama && nama.indexOf('[') !== 0) ? nama : '';
 
       return (
-        '<div class="inv-half">' +
-          '<div class="inv-frame">' +
-            '<span class="inv-corner tl"></span><span class="inv-corner tr"></span>' +
-            '<span class="inv-corner bl"></span><span class="inv-corner br"></span>' +
-            '<div class="inv-kop">' + esc(kop) + '</div>' +
-            '<div class="inv-title"><span>Undangan</span></div>' +
-            '<div class="inv-to-box">' +
-              '<div class="inv-to-lbl">Kepada Yth. Bapak/Saudara:</div>' +
-              '<div class="inv-to-name">' + esc(nama) + (sub.length ? ' <small>(' + esc(sub.join(' · ')) + ')</small>' : '') + '</div>' +
-              '<div class="inv-to-place">Di Tempat</div>' +
-            '</div>' +
-            '<div class="inv-salam">ASSALAMU\'ALAIKUM WR. WB.</div>' +
-            '<p class="inv-p">Dengan memohon Rahmat dan Ridho Allah SWT, mengharap dengan hormat kehadiran Bapak/Saudara pada:</p>' +
-            '<table class="inv-meta">' +
-              '<tr><td>Acara</td><td>: <b>' + esc(dataUndangan.judulAcara || '-') + '</b></td></tr>' +
-              '<tr><td>Hari/Tgl</td><td>: ' + esc(dataUndangan.hariTanggal || '-') + '</td></tr>' +
-              '<tr><td>Pukul</td><td>: ' + esc(dataUndangan.jam || '-') + '</td></tr>' +
-              '<tr><td>Tempat</td><td>: ' + esc(dataUndangan.tempat || '-') + '</td></tr>' +
-            '</table>' +
-            '<p class="inv-p">Atas perhatian dan kehadirannya tepat waktu kami ucapkan terima kasih.</p>' +
-            '<div class="inv-foot">' +
-              '<div class="inv-sig">' +
-                '<div>Hormat kami,</div>' +
-                '<b>' + esc(dataUndangan.namaTakmir || 'Ketua Takmir') + '</b>' +
+        '<div class="inv-col">' +
+          /* Kotak Atas: Undangan + Kepada Yth */
+          '<div class="inv-box inv-box-top">' +
+            empatOrnamenHtml() +
+            '<div class="inv-top-inner">' +
+              '<div class="inv-gothic-title">Undangan</div>' +
+              '<div class="inv-to-rounded">' +
+                '<div class="inv-to-lbl">Kepada Yth.<br>Bapak / Saudara :</div>' +
+                '<div class="inv-to-line">' + esc(tampilNama) + '</div>' +
+                '<div class="inv-to-place">Di Tempat</div>' +
               '</div>' +
+            '</div>' +
+          '</div>' +
+
+          /* Kotak Bawah: Isi Acara Terpusat */
+          '<div class="inv-box inv-box-bot">' +
+            empatOrnamenHtml() +
+            '<div class="inv-bot-inner">' +
+              '<div class="inv-salam-center">ASSALAMU’ALAIKUM WR. WB.</div>' +
+              '<p class="inv-center-p">Dengan memohon Rahmat dan Ridho Allah SWT,<br>kami mengharap kehadiran Bapak/Saudara dalam acara :</p>' +
+              '<div class="inv-event-quote">“' + esc(dataUndangan.judulAcara || 'Rapat Takmir Masjid') + '”</div>' +
+              '<div class="inv-schedule-center">' +
+                '<div>Yang Insya Allah dilaksanakan pada :</div>' +
+                '<div>Hari / Tanggal : ' + esc(hariRapi) + '</div>' +
+                '<div>Pukul : ' + esc(dataUndangan.jam || '-') + '</div>' +
+                '<div>Tempat : ' + esc(dataUndangan.tempat || '-') + '</div>' +
+              '</div>' +
+              '<p class="inv-center-p">Demikian atas perhatian serta kehadiran Bapak/Saudara<br>kami menghaturkan terima kasih</p>' +
+              '<div class="inv-wassalam">Wassalamu’alaikum Wr.Wb.</div>' +
+              '<div class="inv-hormat">Hormat Kami,</div>' +
+              '<div class="inv-takmir-foot">' + esc(hormatBaris) + '</div>' +
             '</div>' +
           '</div>' +
         '</div>'
       );
     }
+
     return (
-      '<div class="inv-sheet-a4">' +
-        kartu(kiri) +
-        '<div class="inv-cut-line" title="Garis potong tengah A4"></div>' +
-        kartu(kanan) +
+      '<div class="a4-scale-viewport">' +
+        '<div class="inv-sheet-a4">' +
+          kartu(kiri) +
+          kartu(kanan) +
+        '</div>' +
       '</div>'
     );
+  }
+
+  /* Skalakan lembar A4 (840x594) agar pas 100% di lebar HP maupun Desktop tanpa pernah terpotong */
+  function sesuaikanSkalaPreview(root) {
+    var container = root || document;
+    container.querySelectorAll('.a4-scale-viewport').forEach(function (vp) {
+      var sheet = vp.querySelector('.inv-sheet-a4');
+      if (!sheet) return;
+      var availW = vp.clientWidth || (vp.parentElement ? vp.parentElement.clientWidth - 20 : 340);
+      if (availW <= 0) return;
+      var baseW = 840;
+      var baseH = 594;
+      var scale = Math.min(1, availW / baseW);
+      sheet.style.transform = 'scale(' + scale.toFixed(4) + ')';
+      vp.style.height = Math.ceil(baseH * scale) + 'px';
+    });
   }
 
   /* ==========================================================================
@@ -417,7 +465,7 @@
   }
 
   function unduhPdfKeuangan(meta) {
-    var PW = 595.28; /* A4 Portrait */
+    var PW = 595.28;
     var PH = 841.89;
     var items = meta.items || [];
     var perHal = 24;
@@ -434,14 +482,12 @@
       var c = [];
       var slice = items.slice(p * perHal, (p + 1) * perHal);
 
-      /* Kop Hijau Masjid */
       c.push('0.08 0.32 0.18 rg 36 ' + (PH - 84).toFixed(1) + ' ' + (PW - 72).toFixed(1) + ' 48 re f');
       c.push('1 1 1 rg BT /F5 13 Tf 48 ' + (PH - 56).toFixed(1) + ' Td (' + pdfEscape('LAPORAN KEUANGAN KAS ' + String(meta.namaMasjid || 'MASJID AL-HIDAYAH SIPRING').toUpperCase()) + ') Tj ET');
       c.push('BT /F4 9.5 Tf 48 ' + (PH - 72).toFixed(1) + ' Td (' + pdfEscape('Periode: ' + (meta.labelPeriode || '-') + '   |   Halaman ' + (p + 1) + ' dari ' + totalHal) + ') Tj ET');
 
       var curY = PH - 106;
       if (p === 0) {
-        /* Kotak Ringkasan Saldo */
         c.push('0.95 0.97 0.96 rg 36 ' + (curY - 34).toFixed(1) + ' ' + (PW - 72).toFixed(1) + ' 38 re f');
         c.push('0.82 0.85 0.83 RG 0.6 w 36 ' + (curY - 34).toFixed(1) + ' ' + (PW - 72).toFixed(1) + ' 38 re S');
         var ringkas = [
@@ -458,18 +504,9 @@
         curY -= 50;
       }
 
-      /* Header Tabel */
       c.push('0.90 0.93 0.91 rg 36 ' + (curY - 16).toFixed(1) + ' ' + (PW - 72).toFixed(1) + ' 20 re f');
       c.push('0.1 0.14 0.12 rg');
-      var cols = [
-        [42, 'No'],
-        [66, 'Tanggal'],
-        [130, 'Jenis'],
-        [195, 'Kategori'],
-        [292, 'Keterangan'],
-        [482, 'Nominal']
-      ];
-      cols.forEach(function (cl) {
+      [[42, 'No'], [66, 'Tanggal'], [130, 'Jenis'], [195, 'Kategori'], [292, 'Keterangan'], [482, 'Nominal']].forEach(function (cl) {
         c.push('BT /F5 8.5 Tf ' + cl[0] + ' ' + (curY - 10).toFixed(1) + ' Td (' + cl[1] + ') Tj ET');
       });
       curY -= 22;
@@ -480,9 +517,7 @@
         slice.forEach(function (it, idx) {
           var no = p * perHal + idx + 1;
           var yRow = curY - idx * 21;
-          if (idx % 2 === 1) {
-            c.push('0.98 0.99 0.98 rg 36 ' + (yRow - 15).toFixed(1) + ' ' + (PW - 72).toFixed(1) + ' 20 re f');
-          }
+          if (idx % 2 === 1) c.push('0.98 0.99 0.98 rg 36 ' + (yRow - 15).toFixed(1) + ' ' + (PW - 72).toFixed(1) + ' 20 re f');
           c.push('0.88 0.90 0.89 RG 0.4 w 36 ' + (yRow - 15).toFixed(1) + ' m ' + (PW - 36).toFixed(1) + ' ' + (yRow - 15).toFixed(1) + ' l S');
           c.push('0.12 0.15 0.13 rg');
           c.push('BT /F4 8.5 Tf 42 ' + (yRow - 9).toFixed(1) + ' Td (' + no + ') Tj ET');
@@ -499,7 +534,6 @@
         });
       }
 
-      /* Footer halaman */
       c.push('0.45 0.48 0.46 rg BT /F4 8 Tf 36 26 Td (' + pdfEscape('Dicetak otomatis dari Sistem Takmir Digital ' + (meta.namaMasjid || 'Masjid Al-Hidayah Sipring')) + ') Tj ET');
       streams.push(c.join('\n'));
     }
@@ -509,9 +543,15 @@
     unduhBlob(pdf.blob, 'Laporan-Kas-Masjid-' + slug + '.pdf');
   }
 
+  window.addEventListener('resize', function () {
+    sesuaikanSkalaPreview(document);
+  });
+
   global.PdfExport = {
+    rapikanHariTanggal: rapikanHariTanggal,
     buatPdfUndangan2Up: buatPdfUndangan2Up,
     renderHtmlLembarUndangan: renderHtmlLembarUndangan,
+    sesuaikanSkalaPreview: sesuaikanSkalaPreview,
     unduhExcelKeuangan: unduhExcelKeuangan,
     unduhPdfKeuangan: unduhPdfKeuangan
   };

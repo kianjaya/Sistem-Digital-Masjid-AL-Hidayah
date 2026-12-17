@@ -350,13 +350,13 @@
       return { ok: true, data: { message: 'Data warga disimpan.' } };
     }
     if (action === 'warga.hapus') {
-      if (p.permanen) db.warga = db.warga.filter(function (w) { return w.id !== p.id; });
+      if (p.permanen !== false) db.warga = db.warga.filter(function (w) { return w.id !== p.id; });
       else {
         var fw = db.warga.find(function (w) { return w.id === p.id; });
         if (fw) fw.aktif = !fw.aktif;
       }
       saveDb(db);
-      return { ok: true, data: { message: 'Status warga diperbarui.' } };
+      return { ok: true, data: { message: p.permanen !== false ? 'Warga dihapus permanen.' : 'Status warga diperbarui.' } };
     }
     if (action === 'undangan.list') {
       var totP = db.undangan.reduce(function (s, u) { return s + (Number(u.jumlahPenerima) || 0); }, 0);
@@ -414,9 +414,14 @@
       return { ok: true, data: { message: 'Pengaturan disimpan.' } };
     }
     if (action === 'kategori.simpan') {
-      db.kategori.push({ id: 'KAT-' + Date.now().toString(36), nama: p.nama, jenis: p.jenis || 'Semua', ikon: 'tag', urutan: db.kategori.length + 1, aktif: 'YA' });
+      if (p.id) {
+        var ik = db.kategori.findIndex(function (k) { return k.id === p.id; });
+        if (ik > -1) { db.kategori[ik].nama = p.nama; db.kategori[ik].jenis = p.jenis || 'Semua'; }
+      } else {
+        db.kategori.push({ id: 'KAT-' + Date.now().toString(36), nama: p.nama, jenis: p.jenis || 'Semua', ikon: 'tag', urutan: db.kategori.length + 1, aktif: 'YA' });
+      }
       saveDb(db);
-      return { ok: true, data: { message: 'Kategori ditambahkan.' } };
+      return { ok: true, data: { message: p.id ? 'Kategori diperbarui.' : 'Kategori ditambahkan.' } };
     }
     if (action === 'kategori.hapus') {
       db.kategori = db.kategori.filter(function (k) { return k.id !== p.id; });
@@ -424,9 +429,18 @@
       return { ok: true, data: { message: 'Kategori dihapus.' } };
     }
     if (action === 'pengguna.simpan') {
-      db.pengguna.push({ id: 'USR-' + Date.now().toString(36), email: p.email, nama: p.nama || p.email.split('@')[0], peran: 'Admin', jabatan: p.jabatan || 'Pengurus Takmir', aktif: true });
+      if (p.id) {
+        var iu = db.pengguna.findIndex(function (u) { return u.id === p.id; });
+        if (iu > -1) {
+          db.pengguna[iu].email = p.email;
+          db.pengguna[iu].nama = p.nama || db.pengguna[iu].nama;
+          db.pengguna[iu].jabatan = p.jabatan || 'Pengurus Takmir';
+        }
+      } else {
+        db.pengguna.push({ id: 'USR-' + Date.now().toString(36), email: p.email, nama: p.nama || p.email.split('@')[0], peran: 'Admin', jabatan: p.jabatan || 'Pengurus Takmir', aktif: true });
+      }
       saveDb(db);
-      return { ok: true, data: { message: 'Akun admin ditambahkan.' } };
+      return { ok: true, data: { message: p.id ? 'Akun admin diperbarui.' : 'Akun admin ditambahkan.' } };
     }
     if (action === 'pengguna.hapus') {
       if (db.pengguna.length <= 1) return { ok: false, error: { code: 'VALIDATION', message: 'Minimal harus ada 1 akun Admin.' } };
