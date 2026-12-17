@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sistem Takmir Digital Masjid Al-Hidayah Sipring</title>
+  <meta name="description" content="Transparansi Keuangan Kas Masjid, Pembuatan Undangan Rapat Otomatis A4 Lanskap, dan Dokumen Resmi Ber-QR Masjid Al-Hidayah Sipring.">
+  <meta name="theme-color" content="#14532D">
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="./css/style.css?v=1.0.0">
+</head>
+<body>
+  <!-- Bilah progres atas super ringan (hanya muncul bila jaringan >100 ms) -->
+  <div id="topProgress" class="top-progress" aria-hidden="true"><i></i></div>
+
+  <!-- Layar Masuk / Login (Amanah Minimalist) -->
+  <section id="authScreen" class="auth-screen" hidden>
+    <div class="auth-card">
+      <div class="auth-logo" id="authLogoBox"></div>
+      <h1 id="authTitle">Takmir Digital Masjid Al-Hidayah</h1>
+      <p class="auth-sub" id="authSub">Sipring</p>
+
+      <div id="demoBannerAuth" class="demo-pill" hidden>
+        Mode Pratinjau Lokal Aktif — Isi <code>js/config.js</code> untuk menghubungkan ke Google Sheets
+      </div>
+
+      <!-- Tab Login Utama vs Darurat -->
+      <div id="authMainPane" class="auth-pane">
+        <!-- Wadah tombol resmi Google Identity Services bila Client ID sudah diatur -->
+        <div id="googleBtnMount" class="google-btn-mount"></div>
+
+        <!-- Tombol fallback Google / Info bila Client ID belum diatur -->
+        <button type="button" id="btnGoogleFallback" class="btn-google-outline">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Masuk dengan Google</span>
+        </button>
+
+        <button type="button" id="btnMasukWarga" class="btn btn-primary btn-block" style="margin-top:10px">
+          Lihat Transparansi Kas (Warga / Jamaah)
+        </button>
+
+        <button type="button" id="btnDemoAdmin" class="btn btn-outline btn-block" style="margin-top:8px" hidden>
+          Coba Masuk sebagai Admin Pengurus (Pratinjau)
+        </button>
+
+        <p class="auth-hint">Gunakan akun Google pengurus untuk akses Admin, atau masuk sebagai Warga untuk melihat laporan kas.</p>
+
+        <div class="auth-foot-links">
+          <button type="button" class="link-btn" id="btnToggleDarurat">Akses Darurat Pengurus</button>
+          <span>·</span>
+          <button type="button" class="link-btn" id="btnKeVerifikasiPublik">Verifikasi Dokumen QR</button>
+        </div>
+      </div>
+
+      <!-- Form Akses Darurat Pengurus (/#darurat) -->
+      <form id="authDaruratPane" class="auth-pane" hidden>
+        <div class="form-group" style="text-align:left">
+          <label for="inDaruratUser">Nama Pengguna Darurat</label>
+          <input id="inDaruratUser" type="text" class="input" value="darurat" autocomplete="username" required>
+        </div>
+        <div class="form-group" style="text-align:left">
+          <label for="inDaruratPass">Kata Sandi Darurat</label>
+          <input id="inDaruratPass" type="password" class="input" placeholder="Masukkan kata sandi dari log setup..." autocomplete="current-password" required>
+        </div>
+        <button type="submit" id="btnSubmitDarurat" class="btn btn-primary btn-block">Masuk Akses Darurat</button>
+        <button type="button" id="btnKembaliLogin" class="btn btn-ghost btn-block" style="margin-top:6px">Kembali ke Masuk Utama</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Kerangka Utama Aplikasi (Desktop Sidebar + Header + Mobile Bottom Nav) -->
+  <div id="appShell" class="app-shell" hidden>
+    <!-- Sidebar Kiri Desktop (#14532D) -->
+    <aside class="sidebar" aria-label="Menu Utama">
+      <div class="sidebar-brand">
+        <div class="brand-badge" id="sideLogo"></div>
+        <div class="brand-txt">
+          <strong id="sideBrandTitle">Masjid Al-Hidayah</strong>
+          <span>Sistem Takmir Digital</span>
+        </div>
+      </div>
+
+      <nav id="sideNav" class="side-nav"></nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btnSideInstall" class="side-install-btn" hidden>
+          <span id="icoSideInstall"></span>
+          <span>Pasang Aplikasi</span>
+        </button>
+        <div class="side-profile" id="btnProfileDesktop" role="button" tabindex="0">
+          <div class="avatar-circle" id="sideAvatar">A</div>
+          <div class="side-profile-txt">
+            <strong id="sideUserName">Pengurus Takmir</strong>
+            <span id="sideUserRole">Admin</span>
+          </div>
+          <span class="side-logout-ico" id="icoLogoutSide" title="Keluar"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Kolom Konten Kanan -->
+    <div class="shell-main">
+      <!-- Topbar Desktop & Mobile -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-brand-badge" id="mobLogo"></div>
+          <div class="topbar-titles">
+            <strong id="topAppTitle">Sistem Takmir Digital Masjid Al-Hidayah Sipring</strong>
+            <span id="topAppSub" class="mobile-only-sub">Masjid Al-Hidayah Sipring</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="top-search-wrap desktop-only">
+            <span class="top-search-ico" id="icoTopSearch"></span>
+            <input id="globalSearchInput" type="search" class="top-search-input" placeholder="Cari transaksi atau agenda..." autocomplete="off">
+          </div>
+
+          <button type="button" id="btnTopInstall" class="btn btn-outline btn-sm" hidden>
+            Pasang App
+          </button>
+
+          <button type="button" id="btnTopRefresh" class="icon-btn" title="Segarkan data dari server" aria-label="Segarkan data">
+            <span id="icoTopRefresh"></span>
+          </button>
+
+          <button type="button" id="btnTopUser" class="top-user-btn" aria-label="Profil & Akun">
+            <span id="icoTopUser"></span>
+            <span id="topUserLabel" class="desktop-only">Pengurus</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Banner Mode Pratinjau bila GAS_URL belum diisi -->
+      <div id="demoBarShell" class="demo-bar-shell" hidden>
+        <span>Mode Pratinjau Lokal (Data contoh di browser). Hubungkan <code>js/config.js</code> ke URL <code>/exec</code> Apps Script untuk menyimpan ke Google Sheets.</span>
+      </div>
+
+      <!-- Area Render Halaman Dinamis -->
+      <main id="pageMount" class="page-mount" aria-live="polite"></main>
+    </div>
+
+    <!-- Navigasi Bawah Mobile (< 1024px) -->
+    <nav id="bottomNav" class="bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <!-- Wadah Modal & Toast Global -->
+  <div id="appModal" class="modal-backdrop"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Skrip Modular Murni (Defer) -->
+  <script defer src="./js/config.js?v=1.0.0"></script>
+  <script defer src="./js/ikon.js?v=1.0.0"></script>
+  <script defer src="./js/core.js?v=1.0.0"></script>
+  <script defer src="./js/pdf-export.js?v=1.0.0"></script>
+  <script defer src="./js/demo.js?v=1.0.0"></script>
+  <script defer src="./js/app.js?v=1.0.0"></script>
+</body>
+</html>
