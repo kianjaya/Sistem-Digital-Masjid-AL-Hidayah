@@ -73,6 +73,7 @@
         { id: 'KAT-8', nama: 'Kebersihan', jenis: 'Pengeluaran', ikon: 'sparkles', urutan: 8, aktif: 'YA' },
         { id: 'KAT-9', nama: 'Sosial & Santunan', jenis: 'Pengeluaran', ikon: 'users', urutan: 9, aktif: 'YA' }
       ],
+      jabatan: ['Ketua Takmir', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Seksi Ibadah', 'Seksi Pembangunan', 'Seksi Sosial', 'Penasihat'],
       pengguna: [
         { id: 'USR-1', email: 'takmir.alhidayah@gmail.com', nama: 'H. Ahmad Fauzi', peran: 'Admin', jabatan: 'Ketua Takmir', aktif: true },
         { id: 'USR-2', email: 'bendahara.sipring@gmail.com', nama: 'Bpk. Slamet Riyadi', peran: 'Admin', jabatan: 'Bendahara', aktif: true }
@@ -237,6 +238,7 @@
           menu: menuPeran(role),
           branding: db.pengaturan,
           kategori: db.kategori,
+          jabatan: db.jabatan || ['Ketua Takmir', 'Wakil Ketua', 'Sekretaris', 'Bendahara'],
           googleClientId: '',
           demoMode: true,
           badge: {
@@ -396,6 +398,7 @@
         data: {
           pengaturan: db.pengaturan,
           kategori: db.kategori,
+          jabatan: db.jabatan || ['Ketua Takmir', 'Wakil Ketua', 'Sekretaris', 'Bendahara'],
           pengguna: db.pengguna,
           rahasia: {
             GOOGLE_CLIENT_ID: { label: 'Google OAuth Client ID', kelas: 'B', ada: false, tampil: '' },
@@ -447,6 +450,22 @@
       db.pengguna = db.pengguna.filter(function (u) { return u.id !== p.id; });
       saveDb(db);
       return { ok: true, data: { message: 'Akun admin dihapus.' } };
+    }
+    if (action === 'jabatan.simpan') {
+      db.jabatan = db.jabatan || ['Ketua Takmir', 'Wakil Ketua', 'Sekretaris', 'Bendahara'];
+      if (p.namaLama) {
+        var ij = db.jabatan.findIndex(function (x) { return x.toLowerCase() === String(p.namaLama).toLowerCase(); });
+        if (ij > -1) db.jabatan[ij] = p.nama;
+      } else if (!db.jabatan.some(function (x) { return x.toLowerCase() === String(p.nama).toLowerCase(); })) {
+        db.jabatan.push(p.nama);
+      }
+      saveDb(db);
+      return { ok: true, data: { jabatan: db.jabatan, message: p.namaLama ? 'Jabatan diperbarui.' : 'Jabatan ditambahkan.' } };
+    }
+    if (action === 'jabatan.hapus') {
+      db.jabatan = (db.jabatan || []).filter(function (x) { return x.toLowerCase() !== String(p.nama).toLowerCase(); });
+      saveDb(db);
+      return { ok: true, data: { jabatan: db.jabatan, message: 'Jabatan dihapus.' } };
     }
     if (action === 'doc.init') {
       return { ok: true, data: { templates: db.templates, pejabat: db.pejabat, dokumen: db.dokumen, verifyBaseUrl: location.origin + location.pathname } };

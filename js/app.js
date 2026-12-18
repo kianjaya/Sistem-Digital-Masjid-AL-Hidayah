@@ -28,6 +28,32 @@
     return !!(Sesi.me && Sesi.me.role === 'Admin');
   }
 
+  var JABATAN_FALLBACK = ['Ketua Takmir', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Seksi Ibadah', 'Seksi Pembangunan', 'Seksi Sosial', 'Penasihat'];
+
+  function daftarJabatan() {
+    var list = (Sesi.boot && Array.isArray(Sesi.boot.jabatan) && Sesi.boot.jabatan.length)
+      ? Sesi.boot.jabatan
+      : JABATAN_FALLBACK;
+    return list;
+  }
+
+  function opsiJabatanHtml(terpilih, labelKosong) {
+    var list = daftarJabatan();
+    var html = labelKosong !== null
+      ? '<option value="">' + esc(labelKosong || 'Pilih Jabatan...') + '</option>'
+      : '';
+    var adaDiList = false;
+    html += list.map(function (jb) {
+      var sel = terpilih && jb.toLowerCase() === String(terpilih).toLowerCase();
+      if (sel) adaDiList = true;
+      return '<option value="' + esc(jb) + '"' + (sel ? ' selected' : '') + '>' + esc(jb) + '</option>';
+    }).join('');
+    if (terpilih && !adaDiList) {
+      html += '<option value="' + esc(terpilih) + '" selected>' + esc(terpilih) + '</option>';
+    }
+    return html;
+  }
+
   function daftarKategori(jenisFilter) {
     var semua = (Sesi.boot && Sesi.boot.kategori) || [];
     if (!jenisFilter || jenisFilter === 'Semua') return semua;
@@ -976,8 +1002,6 @@
   /* ==========================================================================
    * 4. HALAMAN KELOLA PENERIMA / WARGA (screen 06 & screen 07 — Khusus Admin)
    * ========================================================================== */
-  var JABATAN_STANDAR = ['Ketua Takmir', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Seksi Ibadah', 'Seksi Pembangunan', 'Seksi Sosial', 'Penasihat'];
-
   Router.daftar('warga', {
     judul: 'Kelola Penerima',
     roles: ['Admin'],
@@ -991,13 +1015,7 @@
         var items = data.items || [];
         var editW = st.editId ? items.find(function (w) { return w.id === st.editId; }) : null;
 
-        var optJabatanForm = '<option value="">Warga Biasa (-)</option>' + JABATAN_STANDAR.map(function (jb) {
-          var sel = editW && editW.jabatan === jb ? ' selected' : '';
-          return '<option value="' + esc(jb) + '"' + sel + '>' + esc(jb) + '</option>';
-        }).join('');
-        if (editW && editW.jabatan && JABATAN_STANDAR.indexOf(editW.jabatan) === -1) {
-          optJabatanForm += '<option value="' + esc(editW.jabatan) + '" selected>' + esc(editW.jabatan) + '</option>';
-        }
+        var optJabatanForm = opsiJabatanHtml(editW ? editW.jabatan : '', 'Warga Biasa (-)');
 
         ctx.el.innerHTML =
           '<div class="page-header">' +
@@ -2205,12 +2223,17 @@
         if (ctx.basi()) return;
         var pg = data.pengaturan || {};
         var kategori = data.kategori || [];
+        var jabatanList = (Array.isArray(data.jabatan) && data.jabatan.length) ? data.jabatan : daftarJabatan();
+        if (Sesi.boot) Sesi.boot.jabatan = jabatanList;
         var pengguna = data.pengguna || [];
         var rahasia = data.rahasia || {};
 
         var tabs =
           '<div class="tabs-row">' +
-            '<button type="button" class="tab-btn' + (st.tab === 'umum' ? ' active' : '') + '" data-set-tab="umum">Profil, Kategori &amp; Admin</button>' +
+            '<button type="button" class="tab-btn' + (st.tab === 'umum' ? ' active' : '') + '" data-set-tab="umum">Profil Masjid</button>' +
+            '<button type="button" class="tab-btn' + (st.tab === 'kategori' ? ' active' : '') + '" data-set-tab="kategori">Kategori Transaksi</button>' +
+            '<button type="button" class="tab-btn' + (st.tab === 'jabatan' ? ' active' : '') + '" data-set-tab="jabatan">Jabatan</button>' +
+            '<button type="button" class="tab-btn' + (st.tab === 'akun' ? ' active' : '') + '" data-set-tab="akun">Akun Admin</button>' +
             '<button type="button" class="tab-btn' + (st.tab === 'keamanan' ? ' active' : '') + '" data-set-tab="keamanan">Keamanan &amp; OAuth</button>' +
             '<button type="button" class="tab-btn' + (st.tab === 'migrasi' ? ' active' : '') + '" data-set-tab="migrasi">Migrasi Database</button>' +
           '</div>';
@@ -2218,6 +2241,27 @@
         var konten = '';
 
         if (st.tab === 'umum') {
+          konten =
+            '<div class="settings-stack">' +
+              '<form id="formInfoTakmir" class="card">' +
+                '<div class="card-head"><div><h3>' + Ikon.svg('masjid', '', 17) + ' Informasi Takmir &amp; Masjid</h3><p>Identitas masjid dan saldo kas awal master.</p></div></div>' +
+                '<div class="grid-2-mobile-stack" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+                  '<div class="form-group"><label for="setNamaTakmir">Nama Ketua / Takmir</label><input id="setNamaTakmir" class="input" value="' + esc(pg.NAMA_TAKMIR || '') + '" required></div>' +
+                  '<div class="form-group"><label for="setNamaMasjid">Nama Masjid</label><input id="setNamaMasjid" class="input" value="' + esc(pg.NAMA_MASJID || '') + '" required></div>' +
+                '</div>' +
+                '<div class="grid-2-mobile-stack" style="display:grid;grid-template-columns:1.3fr 0.9fr;gap:12px">' +
+                  '<div class="form-group"><label for="setAlamat">Alamat Singkat Masjid</label><input id="setAlamat" class="input" value="' + esc(pg.ALAMAT_MASJID || '') + '"></div>' +
+                  '<div class="form-group">' +
+                    '<label for="setSaldoAwal">Saldo Awal Master (Rp)</label>' +
+                    '<div class="currency-wrap"><span class="currency-prefix">Rp</span><input id="setSaldoAwal" class="input" inputmode="numeric" value="' + esc(UI.ribuan(pg.SALDO_AWAL || 0)) + '"></div>' +
+                  '</div>' +
+                '</div>' +
+                '<div style="display:flex;justify-content:flex-end;margin-top:4px">' +
+                  '<button type="submit" class="btn btn-primary">' + Ikon.svg('save', '', 16) + ' Simpan Perubahan</button>' +
+                '</div>' +
+              '</form>' +
+            '</div>';
+        } else if (st.tab === 'kategori') {
           var listKatHtml = kategori.map(function (k) {
             var bCls = k.jenis === 'Pemasukan' ? 'badge-in' : (k.jenis === 'Pengeluaran' ? 'badge-out' : 'badge-neutral');
             return (
@@ -2234,6 +2278,50 @@
             );
           }).join('');
 
+          konten =
+            '<div class="settings-stack">' +
+              '<div class="card">' +
+                '<div class="card-head"><div><h3>Kategori Transaksi</h3><p>Kelola kategori pemasukan &amp; pengeluaran kas masjid (tambah, ubah, hapus).</p></div></div>' +
+                '<div class="admin-list" id="chipKategoriWrap">' + (listKatHtml || '<p class="form-hint">Belum ada kategori.</p>') + '</div>' +
+                '<form id="formTambahKat" style="display:grid;gap:8px;margin-top:12px">' +
+                  '<input id="inKatBaru" class="input" placeholder="Nama kategori baru..." required>' +
+                  '<div style="display:flex;gap:8px">' +
+                    '<select id="inKatJenis" class="select" style="flex:1"><option value="Pemasukan">Pemasukan</option><option value="Pengeluaran">Pengeluaran</option><option value="Semua">Semua</option></select>' +
+                    '<button type="submit" class="btn btn-primary">+ Tambah</button>' +
+                  '</div>' +
+                '</form>' +
+              '</div>' +
+            '</div>';
+        } else if (st.tab === 'jabatan') {
+          var listJabHtml = jabatanList.map(function (jb) {
+            return (
+              '<div class="admin-row">' +
+                '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
+                  '<span class="metric-ico in" style="width:30px;height:30px;flex-shrink:0">' + Ikon.svg('users', '', 14) + '</span>' +
+                  '<strong style="font-size:13.5px">' + esc(jb) + '</strong>' +
+                '</div>' +
+                '<div style="display:flex;gap:4px;flex-shrink:0">' +
+                  '<button type="button" class="icon-btn" data-edit-jab="' + esc(jb) + '" title="Ubah jabatan">' + Ikon.svg('edit', '', 15) + '</button>' +
+                  (jabatanList.length > 1
+                    ? '<button type="button" class="icon-btn danger" data-del-jab="' + esc(jb) + '" title="Hapus jabatan">' + Ikon.svg('trash', '', 15) + '</button>'
+                    : '') +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          konten =
+            '<div class="settings-stack">' +
+              '<div class="card">' +
+                '<div class="card-head"><div><h3>Daftar Jabatan Struktur Takmir</h3><p>Pilihan jabatan ini otomatis tampil sebagai dropdown pada menu <b>Akun Admin</b> dan <b>Kelola Penerima</b>.</p></div></div>' +
+                '<div class="admin-list" id="jabListWrap">' + listJabHtml + '</div>' +
+                '<form id="formTambahJab" style="display:flex;gap:8px;margin-top:12px">' +
+                  '<input id="inJabBaru" class="input" style="flex:1" placeholder="Nama jabatan baru (mis. Koordinator Remaja)..." required>' +
+                  '<button type="submit" class="btn btn-primary">+ Tambah</button>' +
+                '</form>' +
+              '</div>' +
+            '</div>';
+        } else if (st.tab === 'akun') {
           var listAdmin = pengguna.map(function (u) {
             return (
               '<div class="admin-row">' +
@@ -2256,47 +2344,14 @@
 
           konten =
             '<div class="settings-stack">' +
-              /* Kartu 1: Informasi Takmir & Masjid (Tanpa Template Default Undangan) */
-              '<form id="formInfoTakmir" class="card">' +
-                '<div class="card-head"><div><h3>' + Ikon.svg('masjid', '', 17) + ' Informasi Takmir &amp; Masjid</h3></div></div>' +
-                '<div class="grid-2-mobile-stack" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
-                  '<div class="form-group"><label for="setNamaTakmir">Nama Ketua / Takmir</label><input id="setNamaTakmir" class="input" value="' + esc(pg.NAMA_TAKMIR || '') + '" required></div>' +
-                  '<div class="form-group"><label for="setNamaMasjid">Nama Masjid</label><input id="setNamaMasjid" class="input" value="' + esc(pg.NAMA_MASJID || '') + '" required></div>' +
-                '</div>' +
-                '<div class="grid-2-mobile-stack" style="display:grid;grid-template-columns:1.3fr 0.9fr;gap:12px">' +
-                  '<div class="form-group"><label for="setAlamat">Alamat Singkat Masjid</label><input id="setAlamat" class="input" value="' + esc(pg.ALAMAT_MASJID || '') + '"></div>' +
-                  '<div class="form-group">' +
-                    '<label for="setSaldoAwal">Saldo Awal Master (Rp)</label>' +
-                    '<div class="currency-wrap"><span class="currency-prefix">Rp</span><input id="setSaldoAwal" class="input" inputmode="numeric" value="' + esc(UI.ribuan(pg.SALDO_AWAL || 0)) + '"></div>' +
-                  '</div>' +
-                '</div>' +
-                '<div style="display:flex;justify-content:flex-end;margin-top:4px">' +
-                  '<button type="submit" class="btn btn-primary">' + Ikon.svg('save', '', 16) + ' Simpan Perubahan</button>' +
-                '</div>' +
-              '</form>' +
-
-              /* Kartu 2: Kategori Transaksi (Tambah, Ubah, Hapus) */
               '<div class="card">' +
-                '<div class="card-head"><div><h3>Kategori Transaksi</h3><p>Kelola kategori pemasukan &amp; pengeluaran kas masjid (tambah, ubah, hapus).</p></div></div>' +
-                '<div class="admin-list" id="chipKategoriWrap">' + (listKatHtml || '<p class="form-hint">Belum ada kategori.</p>') + '</div>' +
-                '<form id="formTambahKat" style="display:grid;gap:8px;margin-top:12px">' +
-                  '<input id="inKatBaru" class="input" placeholder="Nama kategori baru..." required>' +
-                  '<div style="display:flex;gap:8px">' +
-                    '<select id="inKatJenis" class="select" style="flex:1"><option value="Pemasukan">Pemasukan</option><option value="Pengeluaran">Pengeluaran</option><option value="Semua">Semua</option></select>' +
-                    '<button type="submit" class="btn btn-primary">+ Tambah</button>' +
-                  '</div>' +
-                '</form>' +
-              '</div>' +
-
-              /* Kartu 3: Akun Admin (Tambah, Ubah, Hapus) */
-              '<div class="card">' +
-                '<div class="card-head"><div><h3>Akun Admin</h3><p>Daftar email Google pengurus takmir yang memiliki akses penuh (email lain otomatis berperan Warga).</p></div></div>' +
+                '<div class="card-head"><div><h3>Akun Admin Pengurus</h3><p>Daftar email Google pengurus takmir yang memiliki akses penuh (email lain otomatis berperan Warga).</p></div></div>' +
                 '<div class="admin-list" id="adminListWrap">' + listAdmin + '</div>' +
                 '<form id="formTambahAdmin" style="display:grid;gap:8px;margin-top:12px">' +
                   '<input id="inAdminEmail" type="email" class="input" placeholder="Masukkan email Google admin..." required>' +
                   '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
                     '<input id="inAdminNama" class="input" style="flex:1;min-width:130px" placeholder="Nama pengurus...">' +
-                    '<input id="inAdminJab" class="input" style="flex:1;min-width:130px" placeholder="Jabatan (mis. Bendahara)">' +
+                    '<select id="inAdminJab" class="select" style="flex:1;min-width:140px" required>' + opsiJabatanHtml('', 'Pilih Jabatan...') + '</select>' +
                     '<button type="submit" class="btn btn-primary">+ Tambah</button>' +
                   '</div>' +
                 '</form>' +
@@ -2509,13 +2564,79 @@
             };
           }
 
+          var formJab = el.querySelector('#formTambahJab');
+          if (formJab) {
+            formJab.onsubmit = function (e) {
+              e.preventDefault();
+              var nmJ = el.querySelector('#inJabBaru').value.trim();
+              if (!nmJ) return;
+              T('jabatan.simpan', { nama: nmJ }, { sesudah: [['pengaturan.get', {}]] }).then(function (res) {
+                if (res && res.jabatan && Sesi.boot) Sesi.boot.jabatan = res.jabatan;
+                UI.toast((res && res.message) || 'Jabatan ditambahkan.');
+                Router.tampilkan({ redup: true });
+              }).catch(function (er) { UI.toast(er.message, 'err'); });
+            };
+          }
+
+          var jabWrap = el.querySelector('#jabListWrap');
+          if (jabWrap) {
+            jabWrap.onclick = function (e) {
+              var bEditJ = e.target.closest('[data-edit-jab]');
+              if (bEditJ) {
+                var jbLama = bEditJ.getAttribute('data-edit-jab');
+                UI.modal({
+                  judul: 'Ubah Nama Jabatan',
+                  html:
+                    '<form id="formEditJabModal">' +
+                      '<div class="form-group"><label>Nama Jabatan</label><input id="edJabNama" class="input" value="' + esc(jbLama) + '" required></div>' +
+                      '<div class="modal-actions">' +
+                        '<button type="button" class="btn btn-outline" data-close-modal>Batal</button>' +
+                        '<button type="submit" class="btn btn-primary">Simpan Perubahan</button>' +
+                      '</div>' +
+                    '</form>',
+                  onMount: function (mEl, tutup) {
+                    mEl.querySelector('#formEditJabModal').onsubmit = function (ev) {
+                      ev.preventDefault();
+                      T('jabatan.simpan', {
+                        namaLama: jbLama,
+                        nama: mEl.querySelector('#edJabNama').value.trim()
+                      }, { sesudah: [['pengaturan.get', {}]] }).then(function (res) {
+                        if (res && res.jabatan && Sesi.boot) Sesi.boot.jabatan = res.jabatan;
+                        tutup();
+                        UI.toast((res && res.message) || 'Jabatan diperbarui.');
+                        Router.tampilkan({ redup: true });
+                      }).catch(function (er) { UI.toast(er.message, 'err'); });
+                    };
+                  }
+                });
+                return;
+              }
+              var bDelJ = e.target.closest('[data-del-jab]');
+              if (!bDelJ) return;
+              var jbH = bDelJ.getAttribute('data-del-jab');
+              UI.konfirmasi({
+                judul: 'Hapus Jabatan?',
+                pesan: 'Jabatan "' + jbH + '" akan dihapus dari pilihan dropdown.',
+                bahaya: true,
+                labelYa: 'Hapus Jabatan'
+              }).then(function (ya) {
+                if (!ya) return;
+                T('jabatan.hapus', { nama: jbH }, { sesudah: [['pengaturan.get', {}]] }).then(function (res) {
+                  if (res && res.jabatan && Sesi.boot) Sesi.boot.jabatan = res.jabatan;
+                  UI.toast((res && res.message) || 'Jabatan dihapus.');
+                  Router.tampilkan({ redup: true });
+                }).catch(function (er) { UI.toast(er.message, 'err'); });
+              });
+            };
+          }
+
           var formAdm = el.querySelector('#formTambahAdmin');
           if (formAdm) {
             formAdm.onsubmit = function (e) {
               e.preventDefault();
               var em = el.querySelector('#inAdminEmail').value.trim();
               var nm = el.querySelector('#inAdminNama').value.trim();
-              var jb = el.querySelector('#inAdminJab').value.trim() || 'Pengurus Takmir';
+              var jb = el.querySelector('#inAdminJab').value || 'Pengurus Takmir';
               T('pengguna.simpan', { email: em, nama: nm, jabatan: jb, peran: 'Admin' }, {
                 sesudah: [['pengaturan.get', {}]]
               }).then(function (res) {
@@ -2539,7 +2660,7 @@
                     '<form id="formEditAdmModal">' +
                       '<div class="form-group"><label>Email Google</label><input id="edAdmEmail" type="email" class="input" value="' + esc(usrE.email) + '" required></div>' +
                       '<div class="form-group"><label>Nama Pengurus</label><input id="edAdmNama" class="input" value="' + esc(usrE.nama || '') + '"></div>' +
-                      '<div class="form-group"><label>Jabatan</label><input id="edAdmJab" class="input" value="' + esc(usrE.jabatan || 'Pengurus Takmir') + '" required></div>' +
+                      '<div class="form-group"><label>Jabatan</label><select id="edAdmJab" class="select" required>' + opsiJabatanHtml(usrE.jabatan || '', 'Pilih Jabatan...') + '</select></div>' +
                       '<div class="modal-actions">' +
                         '<button type="button" class="btn btn-outline" data-close-modal>Batal</button>' +
                         '<button type="submit" class="btn btn-primary">Simpan Perubahan</button>' +
@@ -2552,7 +2673,7 @@
                         id: usrE.id,
                         email: mEl.querySelector('#edAdmEmail').value.trim(),
                         nama: mEl.querySelector('#edAdmNama').value.trim(),
-                        jabatan: mEl.querySelector('#edAdmJab').value.trim(),
+                        jabatan: mEl.querySelector('#edAdmJab').value,
                         peran: 'Admin'
                       }, { sesudah: [['pengaturan.get', {}]] }).then(function (res) {
                         tutup();
@@ -2813,10 +2934,12 @@
         }
       });
       mount.innerHTML = '';
+      var lebarCard = (mount.parentElement && mount.parentElement.clientWidth) || (window.innerWidth - 68);
+      var btnW = Math.min(340, Math.max(220, Math.floor(lebarCard)));
       window.google.accounts.id.renderButton(mount, {
         theme: 'outline',
         size: 'large',
-        width: 340,
+        width: btnW,
         text: 'signin_with',
         locale: 'id'
       });
