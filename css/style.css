@@ -922,6 +922,111 @@ button, input, select, textarea {
   min-height: 88px;
   resize: vertical;
 }
+.input-autogrow {
+  display: block;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 9px 12px;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.picker-row-time-native {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.picker-row-time-native .input,
+.picker-row-time-native .select {
+  min-width: 0;
+}
+.time24-wrap {
+  position: relative;
+  min-width: 0;
+}
+.time24-trigger {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.time24-trigger:focus,
+.time24-wrap.open .time24-trigger {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(27, 107, 69, 0.12);
+}
+.time24-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  width: 156px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  padding: 6px;
+}
+.time24-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.time24-col {
+  max-height: 216px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: grid;
+  gap: 2px;
+}
+.time24-opt {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+.time24-opt:hover {
+  background: var(--bg-canvas);
+}
+.time24-opt.active {
+  background: var(--primary);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.picker-preview-pill {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary-dark);
+}
 
 .form-group {
   display: grid;

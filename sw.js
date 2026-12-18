@@ -3,7 +3,7 @@
  * Aset statis: Cache-First + Segarkan di Latar; API GAS: Network-Only
  * ============================================================================ */
 
-const CACHE_VERSION = 'takmir-alhidayah-pwa-v1.2.0';
+const CACHE_VERSION = 'takmir-alhidayah-pwa-v1.2.3';
 const STATIC_ASSETS = [
   './',
   './index.html',

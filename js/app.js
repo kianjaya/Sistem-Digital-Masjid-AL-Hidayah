@@ -852,7 +852,7 @@
 
             '<div class="form-group">' +
               '<label for="inTrxKet">Keterangan</label>' +
-              '<textarea id="inTrxKet" class="textarea" placeholder="Tuliskan catatan atau rincian transaksi...">' + esc(ketAwal) + '</textarea>' +
+              '<textarea id="inTrxKet" class="input input-autogrow" rows="1" placeholder="Tuliskan catatan atau rincian transaksi...">' + esc(ketAwal) + '</textarea>' +
             '</div>' +
 
             '<div class="form-group">' +
@@ -898,6 +898,20 @@
             selKat.innerHTML = opsiKategoriHtml(jenisTerpilih, '');
           };
         });
+
+        var taKetTrx = el.querySelector('#inTrxKet');
+        if (taKetTrx) {
+          var sesuaikanKetTrx = function () {
+            if (!taKetTrx.value.trim()) {
+              taKetTrx.style.height = '40px';
+              return;
+            }
+            taKetTrx.style.height = '1px';
+            taKetTrx.style.height = Math.max(40, taKetTrx.scrollHeight + 2) + 'px';
+          };
+          sesuaikanKetTrx();
+          taKetTrx.oninput = sesuaikanKetTrx;
+        }
 
         inNom.oninput = function () {
           var angka = inNom.value.replace(/[^\d]/g, '');
@@ -1292,6 +1306,70 @@
     muat: function () { return [['warga.list', {}]]; },
     render: function (ctx) {
       var branding = (Sesi.boot && Sesi.boot.branding) || {};
+      var NAMA_HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      var NAMA_BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      var OPSI_KET_WAKTU = [
+        '',
+        'Ba\'da Subuh',
+        'Pagi',
+        'Ba\'da Dzuhur',
+        'Siang',
+        'Ba\'da Ashar',
+        'Sore',
+        'Ba\'da Maghrib',
+        'Ba\'da Isya',
+        'Malam'
+      ];
+
+      function keIsoTanggal(tgl, bln, thn) {
+        return String(thn).padStart(4, '0') + '-' + String(bln).padStart(2, '0') + '-' + String(tgl).padStart(2, '0');
+      }
+      function formatIsoKeHariTanggalId(iso) {
+        var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return String(iso || '');
+        var thn = Number(m[1]), bln = Number(m[2]), tgl = Number(m[3]);
+        var dt = new Date(thn, bln - 1, tgl);
+        return NAMA_HARI_ID[dt.getDay()] + ', ' + tgl + ' ' + NAMA_BULAN_ID[bln - 1] + ' ' + thn;
+      }
+      function uraiTanggalKeIso(str) {
+        var s = String(str || '').trim();
+        var mIso = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (mIso) return keIsoTanggal(Number(mIso[3]), Number(mIso[2]), Number(mIso[1]));
+        var mId = s.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+        if (mId) {
+          var idxB = NAMA_BULAN_ID.findIndex(function (b) { return b.toLowerCase() === mId[2].toLowerCase(); });
+          if (idxB !== -1) return keIsoTanggal(Number(mId[1]), idxB + 1, Number(mId[3]));
+        }
+        var now = new Date();
+        return keIsoTanggal(now.getDate(), now.getMonth() + 1, now.getFullYear());
+      }
+      function uraiWaktuUndangan(str) {
+        var s = String(str || '').trim();
+        var mJam = s.match(/(\d{1,2})[:.](\d{2})/);
+        var jam = mJam ? String(Math.min(23, Math.max(0, Number(mJam[1])))).padStart(2, '0') : '19';
+        var menit = mJam ? String(Math.min(59, Math.max(0, Number(mJam[2])))).padStart(2, '0') : '30';
+        var mKet = s.match(/\(([^)]+)\)/);
+        var ket = mKet ? mKet[1].trim() : '';
+        if (ket.toLowerCase() === 'ba\'da isyak') ket = 'Ba\'da Isya';
+        return { waktu: jam + ':' + menit, ket: ket };
+      }
+      function formatWaktuUndangan(waktuHHMM, ket) {
+        var m = String(waktuHHMM || '19:30').match(/(\d{1,2}):(\d{2})/);
+        var base = m ? (String(m[1]).padStart(2, '0') + '.' + m[2] + ' WIB') : '19.30 WIB';
+        return ket ? (base + ' (' + ket + ')') : base;
+      }
+      function aturTinggiAuto(el) {
+        if (!el) return;
+        if (!el.value.trim()) {
+          el.style.height = '40px';
+          return;
+        }
+        el.style.height = '1px';
+        el.style.height = Math.max(40, el.scrollHeight + 2) + 'px';
+      }
+
+      var awalIso = uraiTanggalKeIso(branding.HARI_TANGGAL_ACARA || 'Rabu, 23 September 2026');
+      var awalJam = uraiWaktuUndangan(branding.JAM_ACARA || '19.30 WIB (Ba\'da Isya)');
       var st = Router.state('undangan', {
         step: 2,
         kategori: 'Semua Warga',
@@ -1299,10 +1377,33 @@
         cariManual: '',
         lembar: 1,
         judulAcara: branding.JUDUL_ACARA || 'Perihal Evaluasi dan Pembahasan Program Kerja',
-        hariTanggal: PdfExport.rapikanHariTanggal(branding.HARI_TANGGAL_ACARA || 'Rabu, 23 September 2026'),
-        jam: branding.JAM_ACARA || '19.00 WIB (Ba\'da Isyak)',
+        tglIso: awalIso,
+        waktuHHMM: awalJam.waktu,
+        jamKet: awalJam.ket,
+        hariTanggal: formatIsoKeHariTanggalId(awalIso),
+        jam: formatWaktuUndangan(awalJam.waktu, awalJam.ket),
         tempat: branding.TEMPAT_ACARA || 'Masjid Al - Hidayah Sipring'
       });
+
+      if (!st.tglIso) {
+        st.tglIso = uraiTanggalKeIso(st.hariTanggal);
+        st.hariTanggal = formatIsoKeHariTanggalId(st.tglIso);
+      }
+      if (!st.waktuHHMM) {
+        var uJ = uraiWaktuUndangan(st.jam);
+        st.waktuHHMM = uJ.waktu;
+        st.jamKet = uJ.ket;
+        st.jam = formatWaktuUndangan(st.waktuHHMM, st.jamKet);
+      }
+
+      function opsiKetWaktuHtml(terpilih) {
+        var daftar = OPSI_KET_WAKTU.slice();
+        if (terpilih && daftar.indexOf(terpilih) === -1) daftar.push(terpilih);
+        return daftar.map(function (k) {
+          var lbl = k || 'Tanpa keterangan';
+          return '<option value="' + esc(k) + '"' + (k === terpilih ? ' selected' : '') + '>' + esc(lbl) + '</option>';
+        }).join('');
+      }
 
       return Q('warga.list', {}).then(function (data) {
         if (ctx.basi()) return;
@@ -1372,27 +1473,51 @@
                 '<div class="card-head"><h3>' + Ikon.svg('calendar', '', 17) + ' Detail Acara</h3></div>' +
                 '<div class="form-group">' +
                   '<label for="inUndJudul">Judul Acara</label>' +
-                  '<input id="inUndJudul" type="text" class="input" value="' + esc(st.judulAcara) + '">' +
+                  '<textarea id="inUndJudul" class="input input-autogrow" rows="1" placeholder="Tuliskan judul atau perihal acara...">' + esc(st.judulAcara) + '</textarea>' +
                 '</div>' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-                  '<div class="form-group">' +
-                    '<label for="inUndHari">Hari / Tanggal</label>' +
-                    '<input id="inUndHari" type="text" class="input" value="' + esc(st.hariTanggal) + '">' +
-                  '</div>' +
-                  '<div class="form-group">' +
-                    '<label for="inUndJam">Pukul</label>' +
-                    '<input id="inUndJam" type="text" class="input" value="' + esc(st.jam) + '">' +
-                  '</div>' +
+                '<div class="form-group">' +
+                  '<label for="inUndDate">Hari / Tanggal</label>' +
+                  '<input id="inUndDate" type="date" class="input" value="' + esc(st.tglIso) + '">' +
+                  '<div><span id="lblPreviewTgl" class="picker-preview-pill">' + Ikon.svg('calendar', '', 13) + ' ' + esc(st.hariTanggal) + '</span></div>' +
                 '</div>' +
-                '<div style="display:grid;grid-template-columns:1.3fr 0.9fr;gap:10px;align-items:end">' +
-                  '<div class="form-group" style="margin-bottom:0">' +
-                    '<label for="inUndTempat">Tempat</label>' +
-                    '<input id="inUndTempat" type="text" class="input" value="' + esc(st.tempat) + '">' +
+                '<div class="form-group">' +
+                  '<label for="btnUndTime24">Pukul / Waktu (24 Jam)</label>' +
+                  '<div class="picker-row-time-native">' +
+                    '<div class="time24-wrap" id="undTime24Wrap">' +
+                      '<button type="button" id="btnUndTime24" class="time24-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+                        '<span id="lblUndTime24" class="tabular">' + esc(st.waktuHHMM.replace(':', '.')) + '</span>' +
+                        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' +
+                      '</button>' +
+                      '<div id="undTime24Pop" class="time24-popover" hidden>' +
+                        '<div class="time24-cols">' +
+                          '<div class="time24-col" id="undTime24Jam">' +
+                            Array.from({ length: 24 }, function (_, h) {
+                              var v = String(h).padStart(2, '0');
+                              var akt = st.waktuHHMM.slice(0, 2) === v;
+                              return '<button type="button" class="time24-opt' + (akt ? ' active' : '') + '" data-t24-h="' + v + '">' + v + '</button>';
+                            }).join('') +
+                          '</div>' +
+                          '<div class="time24-col" id="undTime24Menit">' +
+                            Array.from({ length: 60 }, function (_, m) {
+                              var v = String(m).padStart(2, '0');
+                              var akt = st.waktuHHMM.slice(3, 5) === v;
+                              return '<button type="button" class="time24-opt' + (akt ? ' active' : '') + '" data-t24-m="' + v + '">' + v + '</button>';
+                            }).join('') +
+                          '</div>' +
+                        '</div>' +
+                      '</div>' +
+                    '</div>' +
+                    '<select id="inUndJamKet" class="select" aria-label="Keterangan Waktu">' + opsiKetWaktuHtml(st.jamKet) + '</select>' +
                   '</div>' +
-                  '<div class="form-group" style="margin-bottom:0">' +
-                    '<label>Penerima</label>' +
-                    '<div id="lblJmlPenerima" style="padding:9px 10px;border-radius:8px;background:var(--primary-soft);color:var(--primary-dark);font-weight:700;display:flex;align-items:center;gap:6px"></div>' +
-                  '</div>' +
+                  '<div><span id="lblPreviewJam" class="picker-preview-pill">' + esc(st.jam) + '</span></div>' +
+                '</div>' +
+                '<div class="form-group">' +
+                  '<label for="inUndTempat">Tempat</label>' +
+                  '<textarea id="inUndTempat" class="input input-autogrow" rows="1" placeholder="Tuliskan lokasi pelaksanaan acara...">' + esc(st.tempat) + '</textarea>' +
+                '</div>' +
+                '<div class="form-group" style="margin-bottom:0">' +
+                  '<label>Penerima Terpilih</label>' +
+                  '<div id="lblJmlPenerima" style="padding:10px 12px;border-radius:10px;background:var(--primary-soft);color:var(--primary-dark);font-weight:700;display:flex;align-items:center;gap:8px"></div>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -1524,12 +1649,94 @@
             segarkanPratinjau();
           };
 
-          [['#inUndJudul', 'judulAcara'], ['#inUndHari', 'hariTanggal'], ['#inUndJam', 'jam'], ['#inUndTempat', 'tempat']].forEach(function (pair) {
-            el.querySelector(pair[0]).oninput = function (e) {
+          [['#inUndJudul', 'judulAcara'], ['#inUndTempat', 'tempat']].forEach(function (pair) {
+            var ta = el.querySelector(pair[0]);
+            if (!ta) return;
+            aturTinggiAuto(ta);
+            ta.oninput = function (e) {
               st[pair[1]] = e.target.value;
+              aturTinggiAuto(e.target);
               segarkanPratinjau();
             };
           });
+
+          var inDate = el.querySelector('#inUndDate');
+          if (inDate) {
+            inDate.onclick = function () { if (this.showPicker) { try { this.showPicker(); } catch (e) {} } };
+            inDate.onchange = function (e) {
+              if (!e.target.value) return;
+              st.tglIso = e.target.value;
+              st.hariTanggal = formatIsoKeHariTanggalId(st.tglIso);
+              var lbl = el.querySelector('#lblPreviewTgl');
+              if (lbl) lbl.innerHTML = Ikon.svg('calendar', '', 13) + ' ' + esc(st.hariTanggal);
+              segarkanPratinjau();
+            };
+          }
+
+          function sinkronWaktuAcara() {
+            var selK = el.querySelector('#inUndJamKet');
+            if (selK) st.jamKet = selK.value;
+            st.jam = formatWaktuUndangan(st.waktuHHMM, st.jamKet);
+            var lblBtn = el.querySelector('#lblUndTime24');
+            if (lblBtn) lblBtn.textContent = st.waktuHHMM.replace(':', '.');
+            var lbl = el.querySelector('#lblPreviewJam');
+            if (lbl) lbl.textContent = st.jam;
+            segarkanPratinjau();
+          }
+
+          var t24Wrap = el.querySelector('#undTime24Wrap');
+          var t24Btn = el.querySelector('#btnUndTime24');
+          var t24Pop = el.querySelector('#undTime24Pop');
+          if (t24Wrap && t24Btn && t24Pop) {
+            function tutupPopWaktu() {
+              t24Pop.hidden = true;
+              t24Wrap.classList.remove('open');
+              t24Btn.setAttribute('aria-expanded', 'false');
+            }
+            t24Btn.onclick = function (e) {
+              e.stopPropagation();
+              var akanBuka = t24Pop.hidden;
+              t24Pop.hidden = !akanBuka;
+              t24Wrap.classList.toggle('open', akanBuka);
+              t24Btn.setAttribute('aria-expanded', akanBuka ? 'true' : 'false');
+              if (akanBuka) {
+                var actH = t24Pop.querySelector('[data-t24-h].active');
+                var actM = t24Pop.querySelector('[data-t24-m].active');
+                if (actH) actH.scrollIntoView({ block: 'center' });
+                if (actM) actM.scrollIntoView({ block: 'center' });
+              }
+            };
+            t24Pop.onclick = function (e) {
+              e.stopPropagation();
+              var bH = e.target.closest('[data-t24-h]');
+              if (bH) {
+                var jamBaru = bH.getAttribute('data-t24-h');
+                var menitLama = st.waktuHHMM.slice(3, 5) || '00';
+                st.waktuHHMM = jamBaru + ':' + menitLama;
+                t24Pop.querySelectorAll('[data-t24-h]').forEach(function (x) {
+                  x.classList.toggle('active', x === bH);
+                });
+                sinkronWaktuAcara();
+                return;
+              }
+              var bM = e.target.closest('[data-t24-m]');
+              if (bM) {
+                var jamLama = st.waktuHHMM.slice(0, 2) || '19';
+                var menitBaru = bM.getAttribute('data-t24-m');
+                st.waktuHHMM = jamLama + ':' + menitBaru;
+                t24Pop.querySelectorAll('[data-t24-m]').forEach(function (x) {
+                  x.classList.toggle('active', x === bM);
+                });
+                sinkronWaktuAcara();
+                tutupPopWaktu();
+              }
+            };
+            el.addEventListener('click', function (ev) {
+              if (!t24Wrap.contains(ev.target)) tutupPopWaktu();
+            });
+          }
+          var selKetEl = el.querySelector('#inUndJamKet');
+          if (selKetEl) selKetEl.onchange = sinkronWaktuAcara;
 
           el.querySelector('#btnPrevSheet').onclick = function () { st.lembar--; segarkanPratinjau(); };
           el.querySelector('#btnNextSheet').onclick = function () { st.lembar++; segarkanPratinjau(); };
