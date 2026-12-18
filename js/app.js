@@ -37,7 +37,7 @@
     return list;
   }
 
-  function opsiJabatanHtml(terpilih, labelKosong) {
+  function opsiJabatanHtml(terpilih, labelKosong, izinkanKustom) {
     var list = daftarJabatan();
     var html = labelKosong !== null
       ? '<option value="">' + esc(labelKosong || 'Pilih Jabatan...') + '</option>'
@@ -51,7 +51,44 @@
     if (terpilih && !adaDiList) {
       html += '<option value="' + esc(terpilih) + '" selected>' + esc(terpilih) + '</option>';
     }
+    if (izinkanKustom !== false) {
+      html += '<option value="__KUSTOM__">+ Tambah Jabatan Kustom...</option>';
+    }
     return html;
+  }
+
+  function ikatJabatanKustom(selEl, inputEl) {
+    if (!selEl || !inputEl) return;
+    function segarkan() {
+      var kustom = selEl.value === '__KUSTOM__';
+      inputEl.hidden = !kustom;
+      inputEl.required = kustom;
+      if (kustom) inputEl.focus();
+      else inputEl.value = '';
+    }
+    selEl.addEventListener('change', segarkan);
+    segarkan();
+  }
+
+  function ambilNilaiJabatan(selEl, inputEl) {
+    if (!selEl) return '';
+    if (selEl.value === '__KUSTOM__') {
+      return inputEl ? inputEl.value.trim() : '';
+    }
+    return selEl.value;
+  }
+
+  function simpanJabatanKustomLatar(namaJab) {
+    var nm = String(namaJab || '').replace(/\s+/g, ' ').trim();
+    if (!nm || nm.length < 2) return;
+    var sudahAda = daftarJabatan().some(function (j) { return j.toLowerCase() === nm.toLowerCase(); });
+    if (sudahAda) return;
+    if (Sesi.boot && Array.isArray(Sesi.boot.jabatan)) {
+      Sesi.boot.jabatan.push(nm);
+    }
+    T('jabatan.simpan', { nama: nm }).then(function (res) {
+      if (res && res.jabatan && Sesi.boot) Sesi.boot.jabatan = res.jabatan;
+    }).catch(function () { /* non-blocking */ });
   }
 
   function daftarKategori(jenisFilter) {
@@ -1090,6 +1127,7 @@
               '<div class="form-group">' +
                 '<label for="inWrgJabatan">Jabatan Struktur</label>' +
                 '<select id="inWrgJabatan" class="select">' + optJabatanForm + '</select>' +
+                '<input id="inWrgJabatanKustom" type="text" class="input" style="margin-top:6px" placeholder="Ketik nama jabatan kustom (mis. Seksi Kebersihan)..." hidden>' +
               '</div>' +
 
               '<div class="form-group">' +
@@ -1262,17 +1300,28 @@
             }
           };
 
+          ikatJabatanKustom(el.querySelector('#inWrgJabatan'), el.querySelector('#inWrgJabatanKustom'));
+
           el.querySelector('#formWarga').onsubmit = function (e) {
             e.preventDefault();
             var nama = el.querySelector('#inWrgNama').value.trim();
             var rtEl = el.querySelector('input[name="wrgRt"]:checked');
             var rt = rtEl ? rtEl.value : '1';
-            var jabatan = el.querySelector('#inWrgJabatan').value;
+            var selJabW = el.querySelector('#inWrgJabatan');
+            var inJabW = el.querySelector('#inWrgJabatanKustom');
+            var jabatan = ambilNilaiJabatan(selJabW, inJabW);
+            if (selJabW && selJabW.value === '__KUSTOM__' && !jabatan) {
+              UI.toast('Tuliskan nama jabatan kustom terlebih dahulu.', 'warn');
+              return;
+            }
             var hp = el.querySelector('#inWrgHp').value.trim();
             var aktif = el.querySelector('#inWrgAktif').checked;
 
             var btn = el.querySelector('#btnSimpanWarga');
             btn.disabled = true;
+            if (selJabW && selJabW.value === '__KUSTOM__' && jabatan) {
+              simpanJabatanKustomLatar(jabatan);
+            }
             T('warga.simpan', {
               id: editW ? editW.id : '',
               nama: nama,
@@ -2561,6 +2610,7 @@
                     '<select id="inAdminJab" class="select" style="flex:1;min-width:140px" required>' + opsiJabatanHtml('', 'Pilih Jabatan...') + '</select>' +
                     '<button type="submit" class="btn btn-primary">+ Tambah</button>' +
                   '</div>' +
+                  '<input id="inAdminJabKustom" type="text" class="input" placeholder="Ketik nama jabatan kustom (mis. Sekretaris 2)..." hidden>' +
                 '</form>' +
               '</div>' +
             '</div>';
@@ -2839,11 +2889,21 @@
 
           var formAdm = el.querySelector('#formTambahAdmin');
           if (formAdm) {
+            var selAdmJab = el.querySelector('#inAdminJab');
+            var inAdmJabK = el.querySelector('#inAdminJabKustom');
+            ikatJabatanKustom(selAdmJab, inAdmJabK);
             formAdm.onsubmit = function (e) {
               e.preventDefault();
               var em = el.querySelector('#inAdminEmail').value.trim();
               var nm = el.querySelector('#inAdminNama').value.trim();
-              var jb = el.querySelector('#inAdminJab').value || 'Pengurus Takmir';
+              var jb = ambilNilaiJabatan(selAdmJab, inAdmJabK) || 'Pengurus Takmir';
+              if (selAdmJab && selAdmJab.value === '__KUSTOM__' && !inAdmJabK.value.trim()) {
+                UI.toast('Tuliskan nama jabatan kustom terlebih dahulu.', 'warn');
+                return;
+              }
+              if (selAdmJab && selAdmJab.value === '__KUSTOM__') {
+                simpanJabatanKustomLatar(jb);
+              }
               T('pengguna.simpan', { email: em, nama: nm, jabatan: jb, peran: 'Admin' }, {
                 sesudah: [['pengaturan.get', {}]]
               }).then(function (res) {
@@ -2867,20 +2927,35 @@
                     '<form id="formEditAdmModal">' +
                       '<div class="form-group"><label>Email Google</label><input id="edAdmEmail" type="email" class="input" value="' + esc(usrE.email) + '" required></div>' +
                       '<div class="form-group"><label>Nama Pengurus</label><input id="edAdmNama" class="input" value="' + esc(usrE.nama || '') + '"></div>' +
-                      '<div class="form-group"><label>Jabatan</label><select id="edAdmJab" class="select" required>' + opsiJabatanHtml(usrE.jabatan || '', 'Pilih Jabatan...') + '</select></div>' +
+                      '<div class="form-group">' +
+                        '<label>Jabatan</label>' +
+                        '<select id="edAdmJab" class="select" required>' + opsiJabatanHtml(usrE.jabatan || '', 'Pilih Jabatan...') + '</select>' +
+                        '<input id="edAdmJabKustom" type="text" class="input" style="margin-top:6px" placeholder="Ketik nama jabatan kustom..." hidden>' +
+                      '</div>' +
                       '<div class="modal-actions">' +
                         '<button type="button" class="btn btn-outline" data-close-modal>Batal</button>' +
                         '<button type="submit" class="btn btn-primary">Simpan Perubahan</button>' +
                       '</div>' +
                     '</form>',
                   onMount: function (mEl, tutup) {
+                    var selEdJab = mEl.querySelector('#edAdmJab');
+                    var inEdJabK = mEl.querySelector('#edAdmJabKustom');
+                    ikatJabatanKustom(selEdJab, inEdJabK);
                     mEl.querySelector('#formEditAdmModal').onsubmit = function (ev) {
                       ev.preventDefault();
+                      var jbEd = ambilNilaiJabatan(selEdJab, inEdJabK);
+                      if (selEdJab && selEdJab.value === '__KUSTOM__' && !jbEd) {
+                        UI.toast('Tuliskan nama jabatan kustom terlebih dahulu.', 'warn');
+                        return;
+                      }
+                      if (selEdJab && selEdJab.value === '__KUSTOM__') {
+                        simpanJabatanKustomLatar(jbEd);
+                      }
                       T('pengguna.simpan', {
                         id: usrE.id,
                         email: mEl.querySelector('#edAdmEmail').value.trim(),
                         nama: mEl.querySelector('#edAdmNama').value.trim(),
-                        jabatan: mEl.querySelector('#edAdmJab').value,
+                        jabatan: jbEd,
                         peran: 'Admin'
                       }, { sesudah: [['pengaturan.get', {}]] }).then(function (res) {
                         tutup();
